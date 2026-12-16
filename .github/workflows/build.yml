@@ -1,4 +1,4 @@
-name: Build KeystoreToBase64 APK
+name: Build Signed Release APK
 
 on:
   push:
@@ -19,17 +19,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Generate Release Keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore app/release.keystore \
-            -alias peerless \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass peerless123 \
-            -keypass peerless123 \
-            -dname "CN=PEERLESS, OU=Dev, O=PEERLESS, L=Dhaka, S=Dhaka, C=BD"
+      - name: Decode Keystore from Secret
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -37,12 +28,14 @@ jobs:
           gradle-version: '8.4'
 
       - name: Build Signed Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease
 
-      - name: Upload APK and Keystore Artifacts
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: KeystoreToBase64-Release
-          path: |
-            app/build/outputs/apk/release/app-release.apk
-            app/release.keystore
+          name: Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
